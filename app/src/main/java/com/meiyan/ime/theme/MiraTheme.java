@@ -4,49 +4,41 @@ public final class MiraTheme {
     public static final int MIRA = 0;
     public static final int DUNHUANG = 1;
     public static final int MORANDI = 2;
+    public static final int CLASSIC_WHITE = 3;
 
     public static int index = MIRA;
+    public static boolean dark;
     public static boolean freqColor = true;
 
-    public static int KB_BG;
+    public static int SETTINGS_BG;
+    public static int SETTINGS_BAR;
+    public static int SETTINGS_CARD;
+    public static int SETTINGS_INSET;
+    public static int SETTINGS_LINE;
+    public static int SETTINGS_TEXT;
+    public static int SETTINGS_SECONDARY;
+    public static int BORDER_STRONG;
+    public static int DECK_TOP;
+    public static int DECK_BOTTOM;
+
     public static int KEY;
     public static int KEY_TEXT;
     public static int FUNC;
     public static int FUNC_TEXT;
+    public static int SPACE;
+    public static int ACTION;
     public static int ACCENT;
-    public static int ACCENT_TEXT;
-    public static int ICON_BG;
-    public static int ICON_TEXT;
-    public static int CARD;
-    public static int CARD_INK;
-    public static int CARD_SUB;
-    public static int CARD_HI;
-    public static int CARD_CELL;
-    public static int STROKE;
-    public static int PAGE_BG;
-    public static int PAGE_SURFACE;
-    public static int PAGE_TITLE;
-    public static int PAGE_INK;
-    public static int PAGE_SUB;
-    public static int PAGE_OK;
-    public static int PAGE_ERR;
-    public static int PAGE_LINE;
-    public static int PAGE_CHIP;
-    public static int RW_GLASS;
-    public static int RW_BORDER;
-    public static int RW_INK;
-    public static int RW_BTN_BG;
-    public static int RW_BTN_INK;
-    public static int RW_BTN_ON;
-    public static int RW_BTN_ON_I;
-    public static int BUBBLE_BG;
-    public static int BUBBLE_TEXT;
-    public static int SHIFT_TEMP_BG;
-    public static int SHIFT_TEMP_I;
+    public static int ON_ACCENT;
+    public static int SELECTION;
+    public static int SELECTION_LINE;
+    public static int ORNAMENT_PRIMARY;
+    public static int ORNAMENT_SECONDARY;
+    public static int RIPPLE_COLOR;
+    public static int ACTION_RIPPLE_COLOR;
+    public static int TOUCH_SHADE;
+    public static int SUCCESS;
     public static int PEN;
-    public static int FREQ_LOW;
-    public static int FREQ_MID;
-    public static int FREQ_HIGH;
+    private static int highFrequency;
 
     public static int maxTypingCount = 12;
 
@@ -59,135 +51,146 @@ public final class MiraTheme {
     private MiraTheme() {
     }
 
-    public static String name(int i) {
-        if (i == DUNHUANG) return "敦煌";
-        if (i == MORANDI) return "莫兰迪";
+    public static String name(int theme) {
+        if (theme == DUNHUANG) return "敦煌";
+        if (theme == MORANDI) return "莫兰迪";
+        if (theme == CLASSIC_WHITE) return "经典";
         return "米拉之家";
     }
 
-    public static void applyTheme(int i) {
-        index = i;
-        if (i == DUNHUANG) {
-            KB_BG = 0xFFEFE0C4;
-            KEY = 0xFFEAD2A6;
-            KEY_TEXT = 0xFF4A2E1E;
-            FUNC = 0xFFE2C89B;
-            FUNC_TEXT = 0xFF2E6B62;
-            ACCENT = 0xFF9E3B24;
-            ACCENT_TEXT = 0xFFFFF2E0;
-            ICON_BG = 0xFF2E6B62;
-            ICON_TEXT = 0xFFF3E4C8;
-            CARD = 0xFFF8EED8;
-            CARD_INK = 0xFF4A2E1E;
-            CARD_SUB = 0xFF9A7B57;
-            CARD_HI = 0xFFF1DFC0;
-            CARD_CELL = 0xFFFFF8EA;
-            STROKE = 0xFFD9BE8D;
-            PAGE_BG = 0xFFF4E8CF;
-            PAGE_SURFACE = 0xFFFBF3E3;
-            PAGE_TITLE = 0xFF2E6B62;
-            PAGE_INK = 0xFF4A2E1E;
-            PAGE_SUB = 0xFF9A7B57;
-            PAGE_OK = 0xFF2E6B62;
-            PAGE_ERR = 0xFF9E3B24;
-            PAGE_LINE = 0xFFE2CDA6;
-            PAGE_CHIP = 0xFFEFDFC1;
-            RW_GLASS = 0xFFF6ECD8;
-            RW_BORDER = 0xFFD8BD8B;
-            RW_INK = 0xFF4A2E1E;
-            RW_BTN_BG = 0xFFEAD2A6;
-            RW_BTN_INK = 0xFF4A2E1E;
-            RW_BTN_ON = 0xFF9E3B24;
-            RW_BTN_ON_I = 0xFFFFF2E0;
-            BUBBLE_BG = 0xFF2E6B62;
-            BUBBLE_TEXT = 0xFFF6ECD8;
-            SHIFT_TEMP_BG = 0xFFC9733F;
-            SHIFT_TEMP_I = 0xFFFFF2E0;
-            PEN = 0xFF9E3B24;
-            FREQ_LOW = 0xFFEAD2A6;
-            FREQ_MID = 0xFFC9733F;
-            FREQ_HIGH = 0xFF9E3B24;
-        } else if (i == MORANDI) {
-            KB_BG = 0xFFE8E6E1;
-            KEY = 0xFFE2DFDA;
-            KEY_TEXT = 0xFF4C4A46;
-            FUNC = 0xFFDAD6D0;
-            FUNC_TEXT = 0xFF5E6B63;
-            ACCENT = 0xFF7D8C94;
-            ACCENT_TEXT = 0xFFFFFFFF;
-            ICON_BG = 0xFF7D8C94;
-            ICON_TEXT = 0xFFF2F0EC;
-            CARD = 0xFFF4F2EE;
-            CARD_INK = 0xFF4C4A46;
-            CARD_SUB = 0xFF8F8B84;
-            CARD_HI = 0xFFE8E3DC;
-            CARD_CELL = 0xFFFBFAF8;
-            STROKE = 0xFFD3CFC8;
-            PAGE_BG = 0xFFEFEDE9;
-            PAGE_SURFACE = 0xFFF8F6F3;
-            PAGE_TITLE = 0xFF5E6B63;
-            PAGE_INK = 0xFF4C4A46;
-            PAGE_SUB = 0xFF8F8B84;
-            PAGE_OK = 0xFF6F8574;
-            PAGE_ERR = 0xFFA06A5E;
-            PAGE_LINE = 0xFFDBD7D0;
-            PAGE_CHIP = 0xFFE5E1DA;
-            RW_GLASS = 0xFFF2F0EC;
-            RW_BORDER = 0xFFD3CFC8;
-            RW_INK = 0xFF4C4A46;
-            RW_BTN_BG = 0xFFE2DFDA;
-            RW_BTN_INK = 0xFF4C4A46;
-            RW_BTN_ON = 0xFF7D8C94;
-            RW_BTN_ON_I = 0xFFFFFFFF;
-            BUBBLE_BG = 0xFF5E6B63;
-            BUBBLE_TEXT = 0xFFF2F0EC;
-            SHIFT_TEMP_BG = 0xFFA8B2A6;
-            SHIFT_TEMP_I = 0xFFFFFFFF;
-            PEN = 0xFF7D8C94;
-            FREQ_LOW = 0xFFE2DFDA;
-            FREQ_MID = 0xFFABA79F;
-            FREQ_HIGH = 0xFF8C7A6E;
-        } else {
-            KB_BG = 0xFFF1EADB;
-            KEY = 0xFFEDE2CD;
-            KEY_TEXT = 0xFF3E5149;
-            FUNC = 0xFFE4D8C2;
-            FUNC_TEXT = 0xFF3E5149;
-            ACCENT = 0xFFC27242;
-            ACCENT_TEXT = 0xFFFFFFFF;
-            ICON_BG = 0xFF3E5149;
-            ICON_TEXT = 0xFFF1EADB;
-            CARD = 0xFFFBF6EC;
-            CARD_INK = 0xFF3E5149;
-            CARD_SUB = 0xFF8A8175;
-            CARD_HI = 0xFFF3E6D0;
-            CARD_CELL = 0xFFFFFFFF;
-            STROKE = 0xFFD8CBB2;
-            PAGE_BG = 0xFFF5F0E6;
-            PAGE_SURFACE = 0xFFFBF7EF;
-            PAGE_TITLE = 0xFF3E5149;
-            PAGE_INK = 0xFF3A3A34;
-            PAGE_SUB = 0xFF8A8175;
-            PAGE_OK = 0xFF4F7A5C;
-            PAGE_ERR = 0xFFB4553F;
-            PAGE_LINE = 0xFFE1D6C2;
-            PAGE_CHIP = 0xFFEFE4CF;
-            RW_GLASS = 0xFFF7F1E5;
-            RW_BORDER = 0xFFD9C9AE;
-            RW_INK = 0xFF3E5149;
-            RW_BTN_BG = 0xFFEDE2CD;
-            RW_BTN_INK = 0xFF3E5149;
-            RW_BTN_ON = 0xFFC27242;
-            RW_BTN_ON_I = 0xFFFFFFFF;
-            BUBBLE_BG = 0xFF3E5149;
-            BUBBLE_TEXT = 0xFFF7F1E5;
-            SHIFT_TEMP_BG = 0xFFD9A66B;
-            SHIFT_TEMP_I = 0xFF3E5149;
-            PEN = 0xFF3E5149;
-            FREQ_LOW = 0xFFEDE2CD;
-            FREQ_MID = 0xFFD9A66B;
-            FREQ_HIGH = 0xFFC27242;
+    public static void applyTheme(int theme) {
+        applyTheme(theme, dark);
+    }
+
+    public static void applyTheme(int theme, boolean isDark) {
+        index = theme;
+        dark = isDark;
+        if (theme == DUNHUANG) applyDunhuang();
+        else if (theme == MORANDI) applyMorandi();
+        else if (theme == CLASSIC_WHITE) applyClassicWhite();
+        else applyMira();
+        RIPPLE_COLOR = (ORNAMENT_PRIMARY & 0x00FFFFFF) | (dark ? 0x24000000 : 0x1F000000);
+        ACTION_RIPPLE_COLOR = RIPPLE_COLOR;
+        if (theme == CLASSIC_WHITE) {
+            ACTION_RIPPLE_COLOR = dark ? 0x30000000 | (ON_ACCENT & 0x00FFFFFF) : 0x33FFFFFF;
         }
+        TOUCH_SHADE = theme == CLASSIC_WHITE ? (ACCENT & 0x00FFFFFF) | 0x10000000 : 0x22000000;
+        PEN = ACCENT;
+    }
+
+    private static void applyMira() {
+        if (dark) {
+            surfaces(0xFF192329, 0xFF202C31, 0xFF26343A, 0xFF1D292F, 0xFF28353A, 0xFF10232F);
+            typeAndEdges(0xFFF6EDDF, 0xFFB7C7C7, 0xFF475759, 0xFF879A9B);
+            keys(0xFF303B3E, 0xFF263E49, 0xFF3B4546, 0xFF59473E);
+            accents(0xFFF3B994, 0xFFD8906B, 0xFF291C18, 0xFF483830, 0xFFBA846C,
+                    0xFF85ACB6, 0xFFE8B087, 0xFFA4CCB7);
+        } else {
+            surfaces(0xFFF0ECE4, 0xFFF8F4EB, 0xFFFBF7EE, 0xFFE4ECEC, 0xFFEBE4D9, 0xFFC8D7D8);
+            typeAndEdges(0xFF252D2D, 0xFF4B5E60, 0xFFC9C4B6, 0xFF748484);
+            keys(0xFFFCF8EE, 0xFFD8E3E3, 0xFFF7EADB, 0xFFE8BAA4);
+            accents(0xFF843E2C, 0xFF834633, 0xFFFFF9EF, 0xFFEFE0D0, 0xFFAD765F,
+                    0xFF567986, 0xFF9B634A, 0xFF365C49);
+        }
+    }
+
+    private static void applyDunhuang() {
+        if (dark) {
+            surfaces(0xFF141E2D, 0xFF192636, 0xFF233344, 0xFF253F3B, 0xFF29394B, 0xFF112529);
+            typeAndEdges(0xFFF6EBCF, 0xFFC2C8AF, 0xFF535D5A, 0xFF958463);
+            keys(0xFF303E4D, 0xFF27483F, 0xFF3D493E, 0xFF5B4B32);
+            accents(0xFFB0D6BB, 0xFFA7C9AC, 0xFF152F28, 0xFF29483F, 0xFFB99A63,
+                    0xFFDCB46D, 0xFF789BC4, 0xFFC0D8AC);
+        } else {
+            surfaces(0xFFF2E9D6, 0xFFFAF0DB, 0xFFFBF1D9, 0xFFE4E8D5, 0xFFF2E6CB, 0xFFC5CDBA);
+            typeAndEdges(0xFF252C25, 0xFF4C5847, 0xFFC9BD97, 0xFF788168);
+            keys(0xFFFAEFCF, 0xFFCDDFC9, 0xFFEFE1BC, 0xFFDCC08D);
+            accents(0xFF20564B, 0xFF215A52, 0xFFFCF2D5, 0xFFE0E8D3, 0xFF9C783D,
+                    0xFF9B7131, 0xFF386780, 0xFF325C46);
+        }
+    }
+
+    private static void applyMorandi() {
+        if (dark) {
+            surfaces(0xFF23242D, 0xFF2C2D37, 0xFF33343E, 0xFF2B3135, 0xFF2E3039, 0xFF282830);
+            typeAndEdges(0xFFEEE9E8, 0xFFC4C0CA, 0xFF555661, 0xFF8F8D9B);
+            keys(0xFF373840, 0xFF333E3D, 0xFF413742, 0xFF534651);
+            accents(0xFFC8C2D9, 0xFFAFAABD, 0xFF262431, 0xFF454253, 0xFF9491A6,
+                    0xFF9A9FAF, 0xFFB59BA8, 0xFFB6CBBF);
+        } else {
+            surfaces(0xFFEAE7E4, 0xFFF3EFEB, 0xFFF1EEEB, 0xFFE5E6E0, 0xFFE8E6E3, 0xFFDFDAD8);
+            typeAndEdges(0xFF34323A, 0xFF54555E, 0xFFCBC7C5, 0xFF807C85);
+            keys(0xFFF5F2EE, 0xFFDCE3DD, 0xFFEBE4E6, 0xFFE0CDD1);
+            accents(0xFF4A5367, 0xFF535C71, 0xFFFEF9F6, 0xFFE3DEE5, 0xFF797B87,
+                    0xFF697486, 0xFF957984, 0xFF40594E);
+        }
+    }
+
+    private static void applyClassicWhite() {
+        if (dark) {
+            surfaces(0xFF000000, 0xFF000000, 0xFF141619, 0xFF1D2127, 0xFF101317, 0xFF000000);
+            typeAndEdges(0xFFF1F4F8, 0xFFB1BBC6, 0xFF323840, 0xFF84909E);
+            keys(0xFF1B1F24, 0xFF282F37, 0xFF21262D, 0xFF293641);
+            accents(0xFFD7E5F4, 0xFFDFE7F1, 0xFF151B23, 0xFF283442, 0xFF758AA2,
+                    0xFFB5C8DE, 0xFF8595A7, 0xFFA2C8B9);
+            return;
+        }
+        surfaces(0xFFF6F8FB, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFF1F4F8, 0xFFF5F7FA, 0xFFE9EEF4);
+        typeAndEdges(0xFF242A31, 0xFF505B68, 0xFFD8E0E8, 0xFF768390);
+        keys(0xFFFFFFFF, 0xFFE6EDF5, 0xFFF6F8FC, 0xFFEAF0F7);
+        accents(0xFF34495F, 0xFF2C3744, 0xFFFFFFFF, 0xFFEDF3FA, 0xFF75899E,
+                0xFF34495F, 0xFF8C9AAC, 0xFF305D4E);
+    }
+
+    private static void surfaces(int canvas, int bar, int card, int inset, int deckTop, int deckBottom) {
+        SETTINGS_BG = canvas;
+        SETTINGS_BAR = bar;
+        SETTINGS_CARD = card;
+        SETTINGS_INSET = inset;
+        DECK_TOP = deckTop;
+        DECK_BOTTOM = deckBottom;
+    }
+
+    private static void typeAndEdges(int text, int secondary, int edge, int strongerEdge) {
+        SETTINGS_TEXT = text;
+        SETTINGS_SECONDARY = secondary;
+        KEY_TEXT = text;
+        FUNC_TEXT = text;
+        SETTINGS_LINE = edge;
+        BORDER_STRONG = strongerEdge;
+    }
+
+    private static void keys(int letter, int function, int space, int frequent) {
+        KEY = letter;
+        FUNC = function;
+        SPACE = space;
+        highFrequency = frequent;
+    }
+
+    private static void accents(int accentInk, int action, int actionInk, int selection, int selectedEdge,
+                                int ornament, int secondaryOrnament, int success) {
+        ACCENT = accentInk;
+        ACTION = action;
+        ON_ACCENT = actionInk;
+        SELECTION = selection;
+        SELECTION_LINE = selectedEdge;
+        ORNAMENT_PRIMARY = ornament;
+        ORNAMENT_SECONDARY = secondaryOrnament;
+        SUCCESS = success;
+    }
+
+    public static int keyRadius() {
+        if (index == DUNHUANG) return 8;
+        if (index == MORANDI) return 10;
+        if (index == CLASSIC_WHITE) return 12;
+        return 14;
+    }
+
+    public static int panelRadius(int miraRadius) {
+        if (index == DUNHUANG) return Math.max(7, miraRadius - 4);
+        if (index == MORANDI) return Math.max(8, miraRadius - 2);
+        if (index == CLASSIC_WHITE) return Math.max(8, miraRadius - 1);
+        return miraRadius;
     }
 
     public static int freqColorFor(int typingCount, int fallbackIndex) {
@@ -203,7 +206,7 @@ public final class MiraTheme {
             double raw = Math.log1p(typingCount) / Math.log1p(max);
             t = Math.pow(Math.min(1.0, Math.max(0.0, raw)), 1.55);
         }
-        return blend(FREQ_LOW, FREQ_HIGH, t);
+        return blend(KEY, highFrequency, t);
     }
 
     public static int blend(int c1, int c2, double t) {

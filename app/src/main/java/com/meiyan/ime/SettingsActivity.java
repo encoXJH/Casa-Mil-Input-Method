@@ -5,11 +5,14 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,13 +21,21 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.transition.AutoTransition;
+import android.transition.TransitionManager;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsetsController;
+import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -36,6 +47,7 @@ import com.meiyan.ime.engine.DictRepo;
 import com.meiyan.ime.engine.MemoryStore;
 import com.meiyan.ime.engine.TouchModel;
 import com.meiyan.ime.store.Prefs;
+import com.meiyan.ime.theme.MiraDrawables;
 import com.meiyan.ime.theme.MiraTheme;
 import com.meiyan.ime.voice.VoiceEngine;
 
@@ -47,7 +59,9 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 
 public class SettingsActivity extends Activity {
@@ -55,77 +69,204 @@ public class SettingsActivity extends Activity {
     private static final int REQ_EXPORT = 12;
     private static final int REQ_EXTRACT = 13;
     private static final int REQ_AUDIO = 21;
+    private static final int CARD_RADIUS_DP = 16;
 
     private Prefs prefs;
     private volatile DictRepo repo = new DictRepo();
     private final MemoryStore memory = new MemoryStore();
     private final TouchModel touch = new TouchModel();
+    private LinearLayout pageRoot;
     private LinearLayout root;
+    private LinearLayout currentGroup;
     private LinearLayout sectionContent;
     private LinearLayout expandedContent;
+    private LinearLayout guideContent;
+    private Boolean guideWasCurrent;
+    private TextView guideSummary;
+    private TextView guideState;
     private TextView dictStat;
     private TextView memStat;
     private TextView touchStat;
     private TextView voiceStat;
+    private final ArrayList<TextView> themeButtons = new ArrayList<>();
+    private final IdentityHashMap<View, Role> roles = new IdentityHashMap<>();
+    private final EnumMap<Section, TextView> summaries = new EnumMap<>(Section.class);
+    private final SharedPreferences.OnSharedPreferenceChangeListener learningListener = (sp, key) -> {
+        if (Prefs.MEMORY.equals(key) || Prefs.TOUCH_JSON.equals(key)) {
+            reloadLearningStats();
+            refreshStats();
+        }
+    };
     private volatile boolean repoReady;
     private volatile HashSet<String> wordIndex = new HashSet<>();
     private String pendingExport;
+
+    private enum Role {
+        NAV_BAR, NAV_TITLE, BACK, GROUP_LABEL, CARD, THEME_CARD, ROW, ROW_TITLE,
+        ROW_SUBTITLE, BODY, ARROW, DIVIDER, BUTTON, GUIDE_STATE
+    }
+
+    private enum Section {
+        THEME("外观主题"),
+        AI("AI 改写（DeepSeek）"),
+        AI_BUTTONS("AI 按钮自定义"),
+        VOICE("本地语音识别"),
+        DICTIONARY("词库"),
+        MEMORY("联想与纠错"),
+        TOUCH("按键纠错学习"),
+        TEST("测试输入框"),
+        DIAGNOSTICS("诊断信息");
+
+        final String title;
+
+        Section(String title) {
+            this.title = title;
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = new Prefs(this);
-        MiraTheme.applyTheme(prefs.getInt(Prefs.THEME, MiraTheme.MIRA));
+        MiraTheme.applyTheme(prefs.getInt(Prefs.THEME, MiraTheme.MIRA),
+                prefs.getBool(Prefs.DARK_MODE, false));
         MiraTheme.freqColor = prefs.getBool(Prefs.FREQ_COLOR, true);
-        memory.load(prefs.getString(Prefs.MEMORY, ""));
-        memory.loadEnglish(prefs.getString(Prefs.MEMORY_EN, ""));
-        touch.importJson(prefs.getString(Prefs.TOUCH_JSON, ""));
-        touch.setEnabled(prefs.getBool(Prefs.TOUCH_ON, true));
         buildUi();
         reloadRepoFromFiles();
     }
 
     private void buildUi() {
+        pageRoot = new LinearLayout(this);
+        pageRoot.setOrientation(LinearLayout.VERTICAL);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(true);
+        }
+        addNavBar();
+
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(MiraTheme.PAGE_BG);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(26), dp(18), dp(40));
-        scroll.addView(root, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        setContentView(scroll);
-        try {
-            getWindow().setStatusBarColor(MiraTheme.PAGE_BG);
-        } catch (Throwable ignored) {
-        }
+        root.setPadding(dp(24), dp(4), dp(24), dp(18));
+        scroll.addView(root, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        pageRoot.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(pageRoot);
 
-        TextView head = new TextView(this);
-        head.setText("米拉之家");
-        head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-        head.setTag("title");
-        root.addView(head);
-        TextView sub = new TextView(this);
-        sub.setText("v1.0 · 纯本地中文输入法");
-        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        sub.setTag("sub");
-        root.addView(sub);
-
-        addGuide();
+        startGroup("视觉与主题");
         addThemeSection();
+        startGroup("智能辅助");
         addAiSection();
         addAiButtonsSection();
+        addVoiceSection();
+        startGroup("输入核心");
         addDictSection();
         addMemorySection();
         addTouchSection();
-        addVoiceSection();
+        startGroup("工具与诊断");
         addTestSection();
         addDiagSection();
+        addGuide();
         applyPageColors();
     }
 
+    private void addNavBar() {
+        FrameLayout nav = new FrameLayout(this);
+        mark(nav, Role.NAV_BAR);
+        TextView title = text("设置中心", 17, Role.NAV_TITLE, true);
+        title.setIncludeFontPadding(false);
+        title.setGravity(Gravity.CENTER);
+        nav.addView(title, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+
+        ImageButton back = new ImageButton(this);
+        back.setScaleType(ImageView.ScaleType.CENTER);
+        back.setPadding(0, 0, 0, 0);
+        back.setContentDescription("返回");
+        back.setOnClickListener(v -> finish());
+        mark(back, Role.BACK);
+        FrameLayout.LayoutParams backParams = new FrameLayout.LayoutParams(dp(48), dp(48),
+                Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        backParams.leftMargin = dp(12);
+        nav.addView(back, backParams);
+        pageRoot.addView(nav, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+
+        View line = new View(this);
+        mark(line, Role.DIVIDER);
+        pageRoot.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        prefs.raw().registerOnSharedPreferenceChangeListener(learningListener);
+        reloadLearningStats();
+        refreshStats();
+    }
+
+    @Override
+    protected void onStop() {
+        prefs.raw().unregisterOnSharedPreferenceChangeListener(learningListener);
+        super.onStop();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateGuide();
+        voiceStat.setText(voiceStatusText());
+        refreshSectionSummaries();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) updateGuide();
+    }
+
+    private void reloadLearningStats() {
+        memory.load(prefs.getString(Prefs.MEMORY, ""));
+        memory.loadEnglish(prefs.getString(Prefs.MEMORY_EN, ""));
+        touch.clear();
+        touch.importJson(prefs.getString(Prefs.TOUCH_JSON, ""));
+        touch.setEnabled(prefs.getBool(Prefs.TOUCH_ON, true));
+    }
+
     private void addGuide() {
-        section("启用与切换");
-        body("① 去系统设置启用本输入法；② 在任意输入框调出输入法选择器。");
-        rowButtons(new String[]{"① 去系统设置启用", "② 选择/切换输入法"},
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams footer = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        footer.topMargin = dp(10);
+        root.addView(card, footer);
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(dp(16), dp(12), dp(16), dp(12));
+        head.setMinimumHeight(dp(48));
+        head.setFocusable(true);
+        mark(head, Role.ROW);
+        LinearLayout copy = new LinearLayout(this);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        copy.addView(text("启用与切换", 15, Role.ROW_TITLE, true));
+        guideSummary = text("", 12, Role.ROW_SUBTITLE, false);
+        copy.addView(guideSummary);
+        head.addView(copy);
+        guideState = text("", 12, Role.GUIDE_STATE, true);
+        guideState.setPadding(dp(12), 0, 0, 0);
+        head.addView(guideState);
+        card.addView(head);
+
+        guideContent = new LinearLayout(this);
+        guideContent.setOrientation(LinearLayout.VERTICAL);
+        guideContent.setPadding(dp(16), 0, dp(16), dp(16));
+        guideContent.setVisibility(View.GONE);
+        card.addView(guideContent);
+        sectionContent = guideContent;
+        body("先在系统设置中启用米拉之家，再从输入法选择器切换。");
+        rowButtons(new String[]{"去系统设置启用", "选择 / 切换输入法"},
                 new View.OnClickListener[]{v -> {
                     try {
                         startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
@@ -140,35 +281,75 @@ public class SettingsActivity extends Activity {
                         toast("无法打开选择器");
                     }
                 }});
+        sectionContent = null;
+        head.setOnClickListener(v -> {
+            boolean show = guideContent.getVisibility() != View.VISIBLE;
+            animateLayout();
+            guideContent.setVisibility(show ? View.VISIBLE : View.GONE);
+        });
+    }
+
+    private void updateGuide() {
+        if (guideSummary == null || guideContent == null) return;
+        boolean isEnabled = false;
+        InputMethodManager manager = getSystemService(InputMethodManager.class);
+        if (manager != null) {
+            for (InputMethodInfo method : manager.getEnabledInputMethodList()) {
+                if (getPackageName().equals(method.getPackageName())) {
+                    isEnabled = true;
+                    break;
+                }
+            }
+        }
+        String currentId = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+        ComponentName current = currentId == null ? null : ComponentName.unflattenFromString(currentId);
+        boolean isCurrent = current != null && getPackageName().equals(current.getPackageName());
+        guideSummary.setText(isCurrent ? "已设为当前输入法" : isEnabled ? "已启用，待切换" : "在系统设置中启用输入法");
+        guideState.setText(isCurrent ? "已就绪" : "去设置");
+        guideState.setTextColor(isCurrent ? MiraTheme.SUCCESS : MiraTheme.ACCENT);
+        if (guideWasCurrent == null || guideWasCurrent != isCurrent) {
+            guideContent.setVisibility(isCurrent ? View.GONE : View.VISIBLE);
+            guideWasCurrent = isCurrent;
+        }
     }
 
     private void addThemeSection() {
-        section("外观主题");
-        body("三套完整色板，键盘与设置页整页联动。");
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        String[] names = {"米拉之家", "敦煌", "莫兰迪"};
-        for (int i = 0; i < names.length; i++) {
-            final int idx = i;
-            TextView b = button(names[i], v -> {
-                prefs.putInt(Prefs.THEME, idx);
-                MiraTheme.applyTheme(idx);
-                applyPageColors();
-                toast("已切换：" + MiraTheme.name(idx));
-            });
-            b.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
-            row.addView(b);
+        section(Section.THEME);
+        body("色板和深色模式会同步到键盘与 AI 面板。");
+        themeButtons.clear();
+        for (int first = MiraTheme.MIRA; first <= MiraTheme.CLASSIC_WHITE; first += 2) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(0, dp(4), 0, dp(4));
+            for (int i = first; i < first + 2 && i <= MiraTheme.CLASSIC_WHITE; i++) {
+                final int theme = i;
+                TextView choice = button(MiraTheme.name(theme), v -> {
+                    if (theme == MiraTheme.index) return;
+                    MiraTheme.applyTheme(theme, prefs.getBool(Prefs.DARK_MODE, false));
+                    prefs.putInt(Prefs.THEME, theme);
+                    applyPageColors();
+                });
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (i == first) params.setMarginEnd(dp(8));
+                themeButtons.add(choice);
+                row.addView(choice, params);
+            }
+            addViewToSection(row);
         }
-        addViewToSection(row);
+        switchRow("深色模式", MiraTheme.dark, (btn, checked) -> {
+            MiraTheme.applyTheme(MiraTheme.index, checked);
+            prefs.putBool(Prefs.DARK_MODE, checked);
+            applyPageColors();
+        });
         switchRow("频次上色", prefs.getBool(Prefs.FREQ_COLOR, true), (btn, checked) -> {
-            prefs.putBool(Prefs.FREQ_COLOR, checked);
             MiraTheme.freqColor = checked;
-            toast(checked ? "频次上色已开" : "频次上色已关");
+            prefs.putBool(Prefs.FREQ_COLOR, checked);
         });
     }
 
     private void addAiSection() {
-        section("AI 改写（DeepSeek）");
+        section(Section.AI);
         body("仅在主动点击改写按钮时联网；Key 只存本机，不以明文展示。\n按钮名称 / 提示词 / 资料在下一节自定义。");
         switchRow("启用 AI 改写", prefs.getBool(Prefs.AI_ON, false), (b, c) -> {
             prefs.putBool(Prefs.AI_ON, c);
@@ -181,7 +362,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void addAiButtonsSection() {
-        section("AI 按钮自定义");
+        section(Section.AI_BUTTONS);
         List<String> names = Prefs.splitPipe(prefs.getString(Prefs.AI_NAMES, Prefs.DEFAULT_NAMES), 4);
         List<String> prompts = Prefs.splitPipe(prefs.getString(Prefs.AI_PROMPTS, Prefs.DEFAULT_PROMPTS), 4);
         List<String> docs = Prefs.splitPipe(prefs.getString(Prefs.AI_DOCS, Prefs.DEFAULT_DOCS), 4);
@@ -212,9 +393,9 @@ public class SettingsActivity extends Activity {
     }
 
     private void addDictSection() {
-        section("词库");
+        section(Section.DICTIONARY);
         dictStat = body("统计加载中…");
-        rowButtons(new String[]{"导入词库", "导出备份", "从文档提取新词"},
+        rowButtons(new String[]{"导入词库", "导出备份", "提取新词"},
                 new View.OnClickListener[]{v -> pickFile(REQ_IMPORT), v -> exportDict(), v -> pickFile(REQ_EXTRACT)});
         rowButtons(new String[]{"清空导入词库"}, new View.OnClickListener[]{v -> {
             new AlertDialog.Builder(this).setTitle("清空导入词库")
@@ -231,8 +412,8 @@ public class SettingsActivity extends Activity {
         final EditText input = new EditText(this);
         input.setHint("输入要添加的自造词");
         input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        input.setTextColor(MiraTheme.PAGE_INK);
-        input.setHintTextColor(MiraTheme.PAGE_SUB);
+        input.setTextColor(MiraTheme.SETTINGS_TEXT);
+        input.setHintTextColor(MiraTheme.SETTINGS_SECONDARY);
         addViewToSection(input);
         rowButtons(new String[]{"添加自造词", "删除自造词"},
                 new View.OnClickListener[]{v -> {
@@ -269,7 +450,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void addMemorySection() {
-        section("联想与纠错");
+        section(Section.MEMORY);
         memStat = body("");
         switchRow("模糊音", prefs.getBool(Prefs.FUZZY, true), (b, c) -> {
             prefs.putBool(Prefs.FUZZY, c);
@@ -285,7 +466,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void addTouchSection() {
-        section("按键纠错学习");
+        section(Section.TOUCH);
         touchStat = body("");
         switchRow("启用按键画像", prefs.getBool(Prefs.TOUCH_ON, true), (b, c) -> {
             prefs.putBool(Prefs.TOUCH_ON, c);
@@ -302,7 +483,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void addVoiceSection() {
-        section("本地语音识别");
+        section(Section.VOICE);
         voiceStat = body(voiceStatusText());
         rowButtons(new String[]{"授予麦克风权限"},
                 new View.OnClickListener[]{v -> requestAudioPermission()});
@@ -339,19 +520,19 @@ public class SettingsActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_AUDIO) {
             if (voiceStat != null) voiceStat.setText(voiceStatusText());
+            refreshSectionSummaries();
             boolean ok = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             toast(ok ? "麦克风已授权" : "未授权，可在系统设置中开启");
         }
     }
 
     private void addTestSection() {
-        section("测试输入框");
+        section(Section.TEST);
         EditText test = new EditText(this);
         test.setHint("在这里测试输入法");
         test.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        test.setTextColor(MiraTheme.PAGE_INK);
-        test.setHintTextColor(MiraTheme.PAGE_SUB);
-        test.setBackground(round(MiraTheme.PAGE_SURFACE, 8));
+        test.setTextColor(MiraTheme.SETTINGS_TEXT);
+        test.setHintTextColor(MiraTheme.SETTINGS_SECONDARY);
         test.setPadding(dp(12), dp(10), dp(12), dp(10));
         test.setMinLines(2);
         test.setGravity(Gravity.TOP | Gravity.START);
@@ -360,7 +541,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void addDiagSection() {
-        section("诊断信息");
+        section(Section.DIAGNOSTICS);
         rowButtons(new String[]{"复制诊断信息"}, new View.OnClickListener[]{v -> copyDiag()});
     }
 
@@ -397,6 +578,7 @@ public class SettingsActivity extends Activity {
     private void reloadRepoFromFiles() {
         repoReady = false;
         if (dictStat != null) dictStat.setText("统计加载中…");
+        updateSummary(Section.DICTIONARY);
         new Thread(() -> {
             try {
                 DictRepo r = buildRepo();
@@ -452,6 +634,7 @@ public class SettingsActivity extends Activity {
         if (voiceStat != null && repoReady) {
             voiceStat.setText(voiceStatusText());
         }
+        refreshSectionSummaries();
     }
 
     private static String listText(List<String> l) {
@@ -651,68 +834,176 @@ public class SettingsActivity extends Activity {
         fos.close();
     }
 
-    private void section(String title) {
+    private TextView text(String value, float sp, Role role, boolean medium) {
+        TextView tv = new TextView(this);
+        tv.setText(value);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        tv.setTypeface(Typeface.create(medium ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        tv.setLineSpacing(0, 1.15f);
+        mark(tv, role);
+        return tv;
+    }
+
+    private void mark(View view, Role role) {
+        roles.put(view, role);
+    }
+
+    private void startGroup(String label) {
+        sectionContent = null;
+        TextView groupLabel = text(label, 13, Role.GROUP_LABEL, true);
+        groupLabel.setPadding(dp(4), dp(10), 0, dp(6));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            groupLabel.setAccessibilityHeading(true);
+        }
+        root.addView(groupLabel);
+        currentGroup = new LinearLayout(this);
+        currentGroup.setOrientation(LinearLayout.VERTICAL);
+        root.addView(currentGroup);
+    }
+
+    private void section(Section item) {
         LinearLayout block = new LinearLayout(this);
         block.setOrientation(LinearLayout.VERTICAL);
-        block.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        block.setClipToOutline(true);
+        mark(block, item == Section.THEME ? Role.THEME_CARD : Role.CARD);
 
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(dp(10), dp(10), dp(10), dp(10));
-        head.setTag("sectionHead");
-        head.setBackground(round(MiraTheme.PAGE_SURFACE, 8));
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.topMargin = dp(10);
-        head.setLayoutParams(hlp);
+        head.setPadding(dp(15), dp(7), dp(10), dp(7));
+        head.setMinimumHeight(dp(54));
+        head.setFocusable(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            head.setScreenReaderFocusable(true);
+        }
+        mark(head, Role.ROW);
 
-        TextView tv = new TextView(this);
-        tv.setText(title);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        tv.setTypeface(null, android.graphics.Typeface.BOLD);
-        tv.setTag("title");
-        tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        head.addView(tv);
+        LinearLayout copy = new LinearLayout(this);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView title = text(item.title, 15, Role.ROW_TITLE, true);
+        title.setIncludeFontPadding(false);
+        copy.addView(title);
+        TextView summary = text(summaryFor(item), 12, Role.ROW_SUBTITLE, false);
+        summary.setIncludeFontPadding(false);
+        summary.setMaxLines(2);
+        summary.setEllipsize(TextUtils.TruncateAt.END);
+        summary.setPadding(0, dp(3), dp(8), 0);
+        copy.addView(summary);
+        head.addView(copy);
 
-        TextView arrow = new TextView(this);
-        arrow.setText("▸");
-        arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        arrow.setTag("arrow");
-        head.addView(arrow);
+        ImageView arrow = new ImageView(this);
+        arrow.setScaleType(ImageView.ScaleType.CENTER);
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mark(arrow, Role.ARROW);
+        head.addView(arrow, new LinearLayout.LayoutParams(dp(28), dp(28)));
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(0, dp(4), 0, dp(8));
+        content.setPadding(dp(16), 0, dp(16), dp(16));
         content.setVisibility(View.GONE);
         content.setTag(arrow);
 
+        View separator = new View(this);
+        mark(separator, Role.DIVIDER);
+        LinearLayout.LayoutParams separatorParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        separatorParams.bottomMargin = dp(6);
+        content.addView(separator, separatorParams);
+
+        setExpansionDescription(head, false);
         head.setOnClickListener(v -> toggleSection(content, arrow));
         block.addView(head);
         block.addView(content);
-        root.addView(block);
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardParams.bottomMargin = dp(7);
+        currentGroup.addView(block, cardParams);
         sectionContent = content;
-        if (expandedContent == null) {
-            content.setVisibility(View.VISIBLE);
-            arrow.setText("▾");
+        summaries.put(item, summary);
+    }
+
+    private String summaryFor(Section item) {
+        return switch (item) {
+            case THEME -> "当前："
+                    + MiraTheme.name(MiraTheme.index) + " · " + (MiraTheme.dark ? "深色模式" : "浅色模式");
+            case AI -> aiSummaryText();
+            case AI_BUTTONS -> {
+                List<String> names = Prefs.splitPipe(prefs.getString(Prefs.AI_NAMES, Prefs.DEFAULT_NAMES), 4);
+                names.replaceAll(name -> name.isEmpty() ? "改写" : name.replace('\n', ' '));
+                yield listText(names);
+            }
+            case DICTIONARY -> repoReady
+                    ? repo.wordCount() + " 词条 · 导入 " + repo.importedCount() + " · 自造 " + repo.userWordCount()
+                    : "正在加载词库";
+            case MEMORY -> (prefs.getBool(Prefs.FUZZY, true) ? "模糊音已开启" : "模糊音已关闭")
+                    + " · 已学习 " + memory.size() + " 词";
+            case TOUCH -> (prefs.getBool(Prefs.TOUCH_ON, true) ? "学习已开启" : "学习已关闭")
+                    + " · " + touch.learnedKeys() + " 个按键 / " + touch.sampleCount() + " 个样本";
+            case VOICE -> voiceSummaryText();
+            case TEST -> "试用键盘、候选词与 AI 改写";
+            case DIAGNOSTICS -> "版本、词库与设备状态";
+        };
+    }
+
+    private String aiSummaryText() {
+        boolean enabled = prefs.getBool(Prefs.AI_ON, false);
+        boolean keySet = !prefs.getString(Prefs.AI_KEY, "").trim().isEmpty();
+        if (!enabled) return "已关闭 · " + (keySet ? "API Key 已配置" : "API Key 未配置");
+        if (!keySet) return "已开启 · 待配置 API Key";
+        String model = prefs.getString(Prefs.AI_MODEL, Prefs.DEFAULT_MODEL).trim();
+        return "已开启 · " + (model.isEmpty() ? Prefs.DEFAULT_MODEL : model);
+    }
+
+    private String voiceSummaryText() {
+        boolean model = VoiceEngine.modelInAssets(this);
+        boolean granted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        if (!model) return "模型未内置 · 语音不可用";
+        return "离线模型已内置 · " + (granted ? "麦克风已授权" : "麦克风未授权");
+    }
+
+    private void refreshSectionSummaries() {
+        for (Section item : summaries.keySet()) updateSummary(item);
+    }
+
+    private void updateSummary(Section item) {
+        TextView view = summaries.get(item);
+        if (view == null) return;
+        String summary = summaryFor(item);
+        if (!TextUtils.equals(view.getText(), summary)) view.setText(summary);
+    }
+
+    private void animateLayout() {
+        if (root == null) return;
+        AutoTransition transition = new AutoTransition();
+        transition.setDuration(180);
+        TransitionManager.beginDelayedTransition(root, transition);
+    }
+
+    private void toggleSection(LinearLayout content, ImageView arrow) {
+        boolean show = content.getVisibility() != View.VISIBLE;
+        animateLayout();
+        if (show) {
+            if (expandedContent != null && expandedContent != content) {
+                setSectionExpanded(expandedContent, (ImageView) expandedContent.getTag(), false);
+            }
+            setSectionExpanded(content, arrow, true);
             expandedContent = content;
+        } else {
+            setSectionExpanded(content, arrow, false);
+            expandedContent = null;
         }
     }
 
-    private void toggleSection(LinearLayout content, TextView arrow) {
-        boolean show = content.getVisibility() != View.VISIBLE;
-        if (show) {
-            if (expandedContent != null && expandedContent != content) {
-                expandedContent.setVisibility(View.GONE);
-                Object old = expandedContent.getTag();
-                if (old instanceof TextView) ((TextView) old).setText("▸");
-            }
-            content.setVisibility(View.VISIBLE);
-            arrow.setText("▾");
-            expandedContent = content;
-        } else {
-            content.setVisibility(View.GONE);
-            arrow.setText("▸");
-            if (expandedContent == content) expandedContent = null;
+    private void setSectionExpanded(LinearLayout content, ImageView arrow, boolean expanded) {
+        content.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        arrow.animate().rotation(expanded ? 90 : 0).setDuration(180).start();
+        setExpansionDescription((View) arrow.getParent(), expanded);
+    }
+
+    private void setExpansionDescription(View header, boolean expanded) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            header.setStateDescription(expanded ? "已展开" : "已收起");
         }
     }
 
@@ -724,23 +1015,19 @@ public class SettingsActivity extends Activity {
         (sectionContent != null ? sectionContent : root).addView(v, lp);
     }
 
-    private TextView body(String text) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        tv.setTag("sub");
-        tv.setLineSpacing(0, 1.25f);
+    private TextView body(String value) {
+        TextView tv = text(value, 13, Role.BODY, false);
+        tv.setLineSpacing(0, 1.3f);
+        tv.setPadding(0, dp(6), 0, dp(6));
         addViewToSection(tv);
         return tv;
     }
 
-    private TextView button(String text, View.OnClickListener l) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        tv.setTag("btn");
+    private TextView button(String value, View.OnClickListener l) {
+        TextView tv = text(value, 14, Role.BUTTON, true);
         tv.setGravity(Gravity.CENTER);
         tv.setPadding(dp(10), dp(8), dp(10), dp(8));
+        tv.setMinHeight(dp(48));
         tv.setOnClickListener(l);
         return tv;
     }
@@ -748,47 +1035,32 @@ public class SettingsActivity extends Activity {
     private void rowButtons(String[] labels, View.OnClickListener[] ls) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rlp.topMargin = dp(6);
-        row.setLayoutParams(rlp);
+        row.setPadding(0, dp(8), 0, dp(4));
         for (int i = 0; i < labels.length; i++) {
             TextView b = button(labels[i], ls[i]);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(40), 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1f);
             lp.rightMargin = i < labels.length - 1 ? dp(8) : 0;
-            b.setLayoutParams(lp);
-            row.addView(b);
+            row.addView(b, lp);
         }
         addViewToSection(row);
     }
 
     private void editRow(String label, String value, boolean secret, ValueSink sink) {
-        TextView l = new TextView(this);
-        l.setText(label);
-        l.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        l.setTag("sub");
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(10);
-        l.setLayoutParams(lp);
+        TextView l = text(label, 12, Role.BODY, true);
+        l.setPadding(0, dp(12), 0, dp(6));
         addViewToSection(l);
         EditText et = new EditText(this);
         et.setText(value);
-        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        et.setTextColor(MiraTheme.PAGE_INK);
-        et.setBackground(round(MiraTheme.PAGE_SURFACE, 6));
-        et.setPadding(dp(10), dp(6), dp(10), dp(6));
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        et.setPadding(dp(12), dp(10), dp(12), dp(10));
+        et.setMinHeight(dp(48));
         if (secret) et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         et.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(Editable s) {
                 sink.accept(s.toString());
+                refreshSectionSummaries();
             }
         });
         addViewToSection(et);
@@ -798,70 +1070,136 @@ public class SettingsActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rlp.topMargin = dp(8);
-        row.setLayoutParams(rlp);
-        TextView tv = new TextView(this);
-        tv.setText(label);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        tv.setTag("ink");
-        tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        row.addView(tv);
+        row.setMinimumHeight(dp(52));
+        row.setPadding(0, dp(4), 0, dp(4));
+        TextView tv = text(label, 14, Role.ROW_TITLE, false);
+        row.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Switch sw = new Switch(this);
+        sw.setShowText(false);
+        sw.setContentDescription(label);
         sw.setChecked(checked);
-        sw.setOnCheckedChangeListener(l);
+        sw.setOnCheckedChangeListener((button, value) -> {
+            l.onCheckedChanged(button, value);
+            refreshSectionSummaries();
+        });
         row.addView(sw);
         addViewToSection(row);
     }
 
     private void applyPageColors() {
-        if (root == null) return;
-        root.setBackgroundColor(MiraTheme.PAGE_BG);
-        applyColors(root);
-        try {
-            getWindow().setStatusBarColor(MiraTheme.PAGE_BG);
-        } catch (Throwable ignored) {
+        pageRoot.setBackgroundColor(MiraTheme.SETTINGS_BG);
+        applyColors(pageRoot);
+        refreshThemeButtons();
+        applySystemBars();
+        refreshSectionSummaries();
+    }
+
+    private void applySystemBars() {
+        Window window = getWindow();
+        window.setStatusBarColor(MiraTheme.SETTINGS_BAR);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            window.setNavigationBarColor(MiraTheme.SETTINGS_BG);
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                int lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(MiraTheme.dark ? 0 : lightBars, lightBars);
+                return;
+            }
+        }
+
+        View decor = window.getDecorView();
+        int lightBars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            lightBars |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        int flags = decor.getSystemUiVisibility();
+        decor.setSystemUiVisibility(MiraTheme.dark ? flags & ~lightBars : flags | lightBars);
     }
 
     private void applyColors(View v) {
-        Object tag = v.getTag();
-        if (v instanceof TextView) {
-            TextView t = (TextView) v;
-            if ("title".equals(tag)) t.setTextColor(MiraTheme.PAGE_TITLE);
-            else if ("sub".equals(tag)) t.setTextColor(MiraTheme.PAGE_SUB);
-            else if ("arrow".equals(tag)) t.setTextColor(MiraTheme.PAGE_SUB);
-            else if ("btn".equals(tag)) {
-                t.setTextColor(MiraTheme.PAGE_INK);
-                t.setBackground(round(MiraTheme.PAGE_CHIP, 8));
-            } else {
-                t.setTextColor(MiraTheme.PAGE_INK);
+        Role role = roles.get(v);
+        if (role != null) {
+            switch (role) {
+                case NAV_BAR: v.setBackgroundColor(MiraTheme.SETTINGS_BAR); break;
+                case NAV_TITLE: case ROW_TITLE:
+                    ((TextView) v).setTextColor(MiraTheme.SETTINGS_TEXT); break;
+                case ROW_SUBTITLE: case GROUP_LABEL: case BODY:
+                    ((TextView) v).setTextColor(MiraTheme.SETTINGS_SECONDARY); break;
+                case BACK:
+                    ((ImageButton) v).setImageDrawable(MiraDrawables.chevron(
+                            MiraTheme.SETTINGS_TEXT, dp(17), true));
+                    v.setBackground(MiraDrawables.ripple(Color.TRANSPARENT, MiraTheme.RIPPLE_COLOR, dp(24)));
+                    break;
+                case ARROW:
+                    ((ImageView) v).setImageDrawable(MiraDrawables.chevron(
+                            MiraTheme.SETTINGS_SECONDARY, dp(15), false));
+                    break;
+                case CARD:
+                case THEME_CARD:
+                    v.setBackground(MiraDrawables.panel(dp(MiraTheme.panelRadius(CARD_RADIUS_DP)),
+                            role == Role.THEME_CARD));
+                    break;
+                case ROW:
+                    v.setBackground(MiraDrawables.ripple(
+                            Color.TRANSPARENT, MiraTheme.RIPPLE_COLOR, dp(MiraTheme.panelRadius(CARD_RADIUS_DP))));
+                    break;
+                case DIVIDER: v.setBackgroundColor(MiraTheme.SETTINGS_LINE); break;
+                case BUTTON:
+                    ((TextView) v).setTextColor(MiraTheme.SETTINGS_TEXT);
+                    float radius = dp(MiraTheme.panelRadius(12));
+                    v.setBackground(MiraDrawables.ripple(MiraDrawables.panel(radius, false),
+                            MiraTheme.RIPPLE_COLOR, radius));
+                    break;
+                case GUIDE_STATE:
+                    ((TextView) v).setTextColor("已就绪".contentEquals(((TextView) v).getText())
+                            ? MiraTheme.SUCCESS : MiraTheme.ACCENT);
+                    break;
+                default: break;
             }
         }
-        if ("sectionHead".equals(tag)) {
-            v.setBackground(round(MiraTheme.PAGE_SURFACE, 8));
-        }
-        if (v instanceof Switch) {
-            Switch sw = (Switch) v;
-            sw.setThumbTintList(ColorStateList.valueOf(MiraTheme.PAGE_TITLE));
-            sw.setTrackTintList(ColorStateList.valueOf(MiraTheme.PAGE_LINE));
-        }
         if (v instanceof EditText) {
-            ((EditText) v).setTextColor(MiraTheme.PAGE_INK);
-            ((EditText) v).setHintTextColor(MiraTheme.PAGE_SUB);
-            v.setBackground(round(MiraTheme.PAGE_SURFACE, 6));
+            EditText edit = (EditText) v;
+            edit.setTextColor(MiraTheme.SETTINGS_TEXT);
+            edit.setHintTextColor(MiraTheme.SETTINGS_SECONDARY);
+            edit.setHighlightColor(MiraTheme.RIPPLE_COLOR);
+            edit.setBackground(MiraDrawables.outlined(MiraTheme.SETTINGS_INSET,
+                    MiraTheme.SETTINGS_LINE, 1, dp(MiraTheme.panelRadius(12))));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && edit.getTextCursorDrawable() != null) {
+                edit.getTextCursorDrawable().mutate().setTint(MiraTheme.ACCENT);
+            }
+        } else if (v instanceof Switch) {
+            Switch sw = (Switch) v;
+            int[][] states = {new int[]{android.R.attr.state_checked}, new int[]{}};
+            sw.setThumbTintList(new ColorStateList(states,
+                    new int[]{MiraTheme.ON_ACCENT,
+                            MiraTheme.dark ? MiraTheme.SETTINGS_SECONDARY : MiraTheme.SETTINGS_CARD}));
+            int offTrack = MiraTheme.dark
+                    ? MiraTheme.blend(MiraTheme.SETTINGS_LINE, MiraTheme.SETTINGS_SECONDARY, 0.14)
+                    : MiraTheme.BORDER_STRONG;
+            sw.setTrackTintList(new ColorStateList(states,
+                    new int[]{MiraTheme.ACTION, offTrack}));
         }
         if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) applyColors(g.getChildAt(i));
+            ViewGroup group = (ViewGroup) v;
+            for (int i = 0; i < group.getChildCount(); i++) applyColors(group.getChildAt(i));
         }
     }
 
-    private GradientDrawable round(int color, float radius) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(dp(radius));
-        return g;
+    private void refreshThemeButtons() {
+        float radius = dp(MiraTheme.panelRadius(12));
+        for (int i = 0; i < themeButtons.size(); i++) {
+            TextView button = themeButtons.get(i);
+            boolean selected = i == MiraTheme.index;
+            button.setSelected(selected);
+            button.setTextColor(selected ? MiraTheme.ACCENT : MiraTheme.SETTINGS_TEXT);
+            button.setBackground(MiraDrawables.ripple(
+                    MiraDrawables.selected(MiraDrawables.outlined(MiraTheme.SETTINGS_INSET,
+                            MiraTheme.SETTINGS_LINE, 1, radius), MiraDrawables.selection(radius, true)),
+                    MiraTheme.RIPPLE_COLOR, radius));
+        }
     }
 
     private int dp(float v) {

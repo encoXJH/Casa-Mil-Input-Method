@@ -12,6 +12,7 @@ public final class Prefs {
     public static final String MEMORY_EN = "memory_en";
     public static final String FUZZY = "fuzzy_on";
     public static final String THEME = "theme_index";
+    public static final String DARK_MODE = "dark_mode";
     public static final String FREQ_COLOR = "freq_color_on";
     public static final String TOUCH_JSON = "touch_json";
     public static final String TOUCH_ON = "touch_on";
