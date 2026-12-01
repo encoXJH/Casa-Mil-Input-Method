@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Casamila" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- 语音中转页：完全透明，用户只会看到系统语音识别界面 -->
+    <style name="Theme.VoiceBridge" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>

@@ -1,78 +1,8 @@
-# ---- IDE / 本地工具元数据（不要进仓库）----
-.codeartsdoer/
-.security/
-.idea/
-.vs/
-.vscode/
-*.user
-*.suo
-*.iml
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# ---- 构建产物 ----
-build/
-out/
-dist/
-target/
-bin/
-obj/
-Debug/
-Release/
-*.o
-*.obj
-*.a
-*.lib
-*.so
-*.dylib
-*.dll
-*.exe
-*.pdb
-*.ilk
-*.exp
-*.class
-*.pyc
-__pycache__/
-
-# ---- Android / Gradle / 本地工具链 ----
-.toolchain/
 .gradle/
+build/
+app/build/
 local.properties
-captures/
-.externalNativeBuild/
-.cxx/
-*.apk
-*.aab
-*.hprof
-
-# ---- 日志与临时文件 ----
-*.log
-logs/
-tmp/
-temp/
-*.tmp
-*.bak
-
-# ---- 密钥与本地配置（绝对不要进仓库）----
-.env
-.env.*
-*.pfx
-*.p12
-*.keystore
 *.jks
-secrets.json
-local.settings.json
-
-# ---- 输入法项目特有：用户数据与个人词库 ----
-userdata/
-user_dict/
-*.userdb
-*.udict
-# ---- 本地归档与大体积内置资源（磁盘保留，不随源码提交）----
-.archive/
-.arts/
+*.keystore
 app/src/main/assets/model.int8.onnx
 app/libs/*.aar
-# ---- Office 临时锁文件 ----
-~\$*

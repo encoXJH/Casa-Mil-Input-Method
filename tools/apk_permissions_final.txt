@@ -1,3 +1,0 @@
-package: com.meiyan.ime
-uses-permission: name='android.permission.RECORD_AUDIO'
-uses-permission: name='android.permission.INTERNET'

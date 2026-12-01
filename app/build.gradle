@@ -3,34 +3,39 @@ plugins {
 }
 
 android {
-    namespace 'com.meiyan.ime'
+    namespace 'com.casamila.ime'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.meiyan.ime"
+        applicationId "com.casamila.ime"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 19
+        versionName "2.11.4"
+
+        // sherpa-onnx 只带真机常见架构，减小体积
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
     }
 
     signingConfigs {
-        release {
-            storeFile file('mira-debug.keystore')
-            storePassword 'android'
-            keyAlias 'mira'
-            keyPassword 'android'
+        // 米拉之家专属签名证书（与米拉之家的系统默认 debug 签名完全不同）
+        casamila {
+            storeFile file('casamila.jks')
+            storePassword 'casamila2026'
+            keyAlias 'casamila'
+            keyPassword 'casamila2026'
         }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.casamila
+        }
         release {
             minifyEnabled false
-            shrinkResources false
-            signingConfig signingConfigs.release
-        }
-        debug {
-            signingConfig signingConfigs.release
+            signingConfig signingConfigs.casamila
         }
     }
 
@@ -39,26 +44,28 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    androidResources {
+    // onnx 模型不压缩，避免运行时整体解压占内存
+    aaptOptions {
         noCompress 'onnx'
     }
 
-    packagingOptions {
-        jniLibs {
-            useLegacyPackaging = true
+    packaging {
+        resources {
+            excludes += ['META-INF/*.kotlin_module', 'META-INF/DEPENDENCIES',
+                         'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/AL2.0', 'META-INF/LGPL2.1']
         }
     }
 
     lint {
         abortOnError false
-        checkReleaseBuilds false
     }
 }
 
 dependencies {
+    // 中文截图 OCR：模型随安装包提供，不依赖首次下载识别模型。
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+    // 离线语音识别：sherpa-onnx（含 arm64/armv7 原生库 + Kotlin API）
+    implementation files('libs/sherpa-onnx-1.12.18.aar')
+    // sherpa-onnx 的 Java API 由 Kotlin 编写，需要 Kotlin 标准库
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'
-    def sherpa = file('libs/sherpa-onnx-1.12.18.aar')
-    if (sherpa.exists()) {
-        implementation files(sherpa)
-    }
 }
