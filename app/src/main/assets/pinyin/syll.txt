@@ -78,6 +78,7 @@ dui
 dun
 duo
 e
+eh
 ei
 en
 eng
@@ -120,7 +121,6 @@ he
 hei
 hen
 heng
-hm
 hong
 hou
 hu
@@ -151,6 +151,7 @@ kan
 kang
 kao
 ke
+kei
 ken
 keng
 kong
@@ -189,7 +190,6 @@ lun
 luo
 lv
 lve
-m
 ma
 mai
 man
@@ -220,6 +220,7 @@ nei
 nen
 neng
 ni
+nia
 nian
 niang
 niao
@@ -278,7 +279,6 @@ ri
 rong
 rou
 ru
-rua
 ruan
 rui
 run
@@ -324,6 +324,7 @@ tan
 tang
 tao
 te
+tei
 teng
 ti
 tian

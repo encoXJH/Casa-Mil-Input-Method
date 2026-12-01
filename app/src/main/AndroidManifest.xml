@@ -1,39 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- 本地离线语音识别需要录音；AI 预测下一个词需要联网；M6.18 按键震动反馈 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:icon="@drawable/app_logo"
+        android:roundIcon="@drawable/app_logo"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/Theme.Casamila">
 
         <activity
-            android:name=".SettingsActivity"
-            android:exported="true"
-            android:launchMode="singleTop"
-            android:configChanges="orientation|screenSize|keyboardHidden">
+            android:name=".MainActivity"
+            android:label="@string/app_name"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".VoiceRelayActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
         <service
-            android:name=".MiraImeService"
-            android:exported="true"
+            android:name=".CasamilaIME"
             android:label="@string/app_name"
-            android:permission="android.permission.BIND_INPUT_METHOD">
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.view.InputMethod" />
             </intent-filter>
@@ -42,13 +42,45 @@
                 android:resource="@xml/method" />
         </service>
 
-        <receiver
-            android:name=".ClipReceiver"
+        <!-- 语音识别中转页：透明，仅负责调起系统识别并接结果 -->
+        <activity
+            android:name=".ChatCaptureActivity"
+            android:theme="@style/Theme.Casamila"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+        <service
+            android:name=".ChatCaptureService"
+            android:foregroundServiceType="mediaProjection|dataSync"
+            android:exported="false" />
+
+        <activity
+            android:name=".VoiceActivity"
+            android:theme="@style/Theme.VoiceBridge"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
+        <!-- M6.19：接收微信等 App 的「分享」，把文字/文件存进资料库（透明、用完即关） -->
+        <activity
+            android:name=".ShareTargetActivity"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.VoiceBridge"
+            android:excludeFromRecents="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-        </receiver>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- 兼容：少数引擎仍用 PendingIntent 回传 -->
+        <receiver
+            android:name=".VoiceResultReceiver"
+            android:exported="false" />
     </application>
 </manifest>
